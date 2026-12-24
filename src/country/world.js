@@ -9,6 +9,7 @@ import { FARM, MILL, Q, RIVER, ROAD, SITES, START, VILLAGE, away, ground, mound,
 import { createFields } from './fields.js';
 import { buildTiles, church, cottage, washing, windmill } from './buildings.js';
 import { bales, buildCones, buildPoms, clouds, coneTree, flowers, grass, lump, mountain, pomTree, river, road, sewingThings, sheep, sky } from './nature.js';
+import { pigs } from './pigs.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Where the sun is, from anywhere in the valley: low, ahead and a little to the left as he looks out from the hill. */
@@ -62,6 +63,7 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
   await turn();
   const fields = createFields(fabrics);
   group.add(fields.group);
+  kit.surface = fields.surface;
   await turn();
   river(kit, RIVER);
   road(kit, ROAD);
@@ -100,8 +102,10 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
   sheep(kit, 12, 21, 10, 5.5);
   sheep(kit, -27, 31, 8, 5);
   sheep(kit, 25, -9, 7, 5);
+  pigs(kit, START.x + 2.8, START.z - 3.1);
   bales(kit, FARM.x + 5, FARM.z - 8.5, 9, 4.5);
   const who = { value: V(0, -99, 0) }, sway = { value: 0 };
+  kit.visitor = who.value;
   const blades = grass(kit, [[2.4, 40.5, 6.2], [-8.3, 24.5, 5.6], [5.2, -4.5, 4.8]], who, sway);
   flowers(kit, Array.from({ length: 26 }, (_, i) => { const [x, z] = [[3.5, 52], [0, 46], [7, 43], [-3, 36], [-8, 30], [-11, 22], [-3, 13], [2, 6.5], [6, 0], [3, -8], [8, -13], [3, -19], [11, -21]][i % 13]; return [x + (rand() - 0.5) * 6, z + (rand() - 0.5) * 5, 5 + Math.floor(rand() * 6), 0.9]; }));
 
@@ -212,6 +216,7 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
     field: { cells: 512, size: 196, centre: [0, -10.4] },
     colliders: kit.colliders, boxes: kit.boxes, interactions: kit.interactions,
     sheep: kit.sheep ?? [], // 羊群：走近可以剪毛（shearing.js）
+    pigs: kit.pigs ?? [],
     start: { x: START.x, z: START.z, yaw: Math.PI },
     road: ROAD,
     follow: { pitch: 0.17, want: 9.5, side: 1.15, lift: 1.25 },

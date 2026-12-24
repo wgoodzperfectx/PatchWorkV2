@@ -75,6 +75,7 @@ export function createFields(fabrics) {
   const near = [], far = []; // stitches: [x, y, z, dx, dy, dz, length, colour]
   const THREADS = ['#e9dfc8', '#e9dfc8', '#e9dfc8', '#efe8d8', '#b8433a', '#27405e', '#d9a43a', '#f3ecdc'];
   let count = 0;
+  const surfaces = new Map();
 
   /** Cuts one field: `corners` in order round it, and P(u, v) which sweeps the whole of it as u and v go 0..1. */
   function patch(fabric, corners, P) {
@@ -83,6 +84,12 @@ export function createFields(fabrics) {
     let area = 0;
     for (let i = 0; i < m; i++) { const a = corners[i], b = corners[(i + 1) % m]; area += a[0] * b[1] - b[0] * a[1]; }
     const size = Math.sqrt(Math.abs(area) / 2) * (m === 3 ? 0.8 : 1), puff = puffOf(size), reach = away(cx, cz);
+    // A local lookup lets small animals place their feet on the puffed cloth as they roam.
+    const ix = corners.map((p) => Math.floor(p[0] / Q.block)), iz = corners.map((p) => Math.floor(p[1] / Q.block));
+    for (let j = Math.min(...iz); j <= Math.max(...iz); j++) for (let i = Math.min(...ix); i <= Math.max(...ix); i++) {
+      const key = `${i},${j}`, cell = surfaces.get(key) ?? [];
+      cell.push({ corners, puff }); surfaces.set(key, cell);
+    }
     const STEPS = reach < 52 ? FINE : COARSE, n = STEPS.length;
     // the print runs with one side of the field, as a crop is sown along its hedge
     const turn = Math.atan2(corners[1][1] - corners[0][1], corners[1][0] - corners[0][0]) + Math.floor(rand() * 4) * (Math.PI / 2), ox = rand() * 7, oz = rand() * 7;
@@ -255,5 +262,15 @@ export function createFields(fabrics) {
     group.add(binding);
   }
 
-  return { group, counts: { fields: count, stitches: (near.length + far.length) / 8, bobbles: bobbles.length / 5 } };
+  const surface = (x, z) => {
+    for (const { corners, puff } of surfaces.get(`${Math.floor(x / Q.block)},${Math.floor(z / Q.block)}`) ?? []) {
+      let inside = false;
+      for (let a = 0, b = corners.length - 1; a < corners.length; b = a++) {
+        if ((corners[a][1] > z) !== (corners[b][1] > z) && x < (corners[b][0] - corners[a][0]) * (z - corners[a][1]) / (corners[b][1] - corners[a][1]) + corners[a][0]) inside = !inside;
+      }
+      if (inside) return mound(x, z) + puff(toEdge(x, z, corners));
+    }
+    return mound(x, z) + 0.15;
+  };
+  return { group, surface, counts: { fields: count, stitches: (near.length + far.length) / 8, bobbles: bobbles.length / 5 } };
 }

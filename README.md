@@ -13,6 +13,8 @@ Makes a three.js world out of cloth, as if it had been cut, stuffed and sewn by 
 
 Follow the buttons up the hill to the village, cross the ribbon, go and look at the corner that isn't sewn yet.
 
+Two round little felt pigs start beside the button path, at about the sheep's size: one wears a lavender scarf, the other a cream scarf embroidered with golden stars. They wander slowly, pause to look around and pick a new direction, keeping away from the river, buildings and the quilt's edges. Their rounded bodies keep a fixed shape while four straight short legs swing gently from padded roots inside the body. Their hooves follow the puffed cloth, and moving collisions follow them in the same stop-motion rhythm as the rest of the quilt. They also appear in `?scene=country`.
+
 ![The corner of the quilt that hasn't been pieced: wadding ruled with chalk, patches pinned in place, the needle still threaded](shots/corner.jpg)
 
 ![The whole table: the quilt, three bobble hats for mountains, the lamp, the cutting mat](shots/table.jpg)
