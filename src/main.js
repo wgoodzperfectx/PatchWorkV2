@@ -20,6 +20,7 @@ import { Player } from './figure/player.js';
 import { Input } from './figure/input.js';
 import { Follow } from './figure/camera.js';
 import { Shearing } from './shearing.js';
+import { InteractionManager } from './interaction.js';
 
 const q = new URLSearchParams(location.search);
 const capture = q.has('capture');
@@ -82,6 +83,8 @@ const physics = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     } else physics.createCollider(RAPIER.ColliderDesc.cylinder(c.h / 2, c.r).setTranslation(c.x, ground(c.x, c.z) + c.h / 2, c.z));
   }
   for (const b of world.boxes) physics.createCollider(RAPIER.ColliderDesc.cuboid(b.hx, b.hy, b.hz).setTranslation(b.x, b.y, b.z).setRotation({ x: 0, y: Math.sin(b.turn / 2), z: 0, w: Math.cos(b.turn / 2) }));
+  // 空心的碗、斜面屋顶这类非凸形状：用三角网格碰撞体（顶点 + 索引）
+  for (const t of world.trimeshes ?? []) physics.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(t.verts), new Uint32Array(t.indices)).setTranslation(t.pos?.x ?? 0, t.pos?.y ?? 0, t.pos?.z ?? 0).setRotation(t.rot ?? { x: 0, y: 0, z: 0, w: 1 }));
 }
 lap('physics');
 
@@ -103,6 +106,7 @@ const shearing = new Shearing({
   onPrompt(text) { if (prompt) { prompt.textContent = text ?? ''; prompt.classList.toggle('on', !!text); } },
   onCount(n) { if (wool) { wool.textContent = `Wool ${n}`; wool.classList.add('on'); } },
 });
+const interactions = new InteractionManager({ scene, camera, element: renderer.domElement, man, world, ground, fabrics });
 physics.step();
 lap('doll');
 
@@ -178,6 +182,7 @@ function tick(dt) {
     return hit != null && o.y + d.y * hit - ground(o.x + d.x * hit, o.z + d.z * hit) > 0.5 ? hit : null;
   }, (x, z) => ground(x, z) + 0.15);
   camera.updateMatrixWorld(true);
+  interactions.update(dt, root, inp.primary);
   world.update(dt, root, camera);
   post.develop.uTime.value = frame;
   chest.set(root.x, root.y + 1.25, root.z);
@@ -185,7 +190,7 @@ function tick(dt) {
 }
 
 window.lab = Object.assign(lab, {
-  THREE, player, follow, camera, input, animator, doll, post, renderer, scene, timings, ground, world, shearing,
+  THREE, player, follow, camera, input, animator, doll, interactions, post, renderer, scene, timings, ground, world, shearing,
   counts: world.counts,
   step(dt = 1 / 60, n = 1) { for (let i = 0; i < n; i++) tick(dt); },
   setInput(fn) { input.override = fn; },
@@ -200,6 +205,8 @@ window.lab = Object.assign(lab, {
   },
   /** A fixed view for stills: eye and what it looks at (and focuses on). Call with nothing to follow him again. */
   view(eye, target) { follow.free = eye ? { position: new THREE.Vector3(...eye), target: new THREE.Vector3(...target) } : null; },
+  /** 拍下当前画面，下载成一张 PNG（按 C 键也会触发）。返回 data URL，便于测试。 */
+  takePhoto,
 });
 
 say('Threading the needle');
@@ -229,6 +236,32 @@ for (let i = 0; i < (capture ? 3 : 6); i++) {
 }
 lap('first frames');
 
+// 拍照：重绘一帧后立刻读取画布（没开 preserveDrawingBuffer，必须渲染后马上读），下载成一张 PNG
+const shotsEl = document.getElementById('shots'), flashEl = document.getElementById('flash');
+let shotCount = 0;
+function takePhoto() {
+  const focus = lab.focus ?? (follow.free ? follow.free.position.distanceTo(follow.free.target) : camera.position.distanceTo(chest));
+  post.render(scene, camera, focus);
+  let url = '';
+  try { url = renderer.domElement.toDataURL('image/png'); } catch { return; }
+  if (!url || url === 'data:,') return;
+  const a = document.createElement('a');
+  const pad = (n) => String(n).padStart(2, '0');
+  const d = new Date();
+  a.href = url;
+  a.download = `patchwork-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+  document.body.appendChild(a); a.click(); a.remove();
+  shotCount++;
+  if (shotsEl) { shotsEl.textContent = `Photo ${shotCount}`; shotsEl.classList.add('on'); }
+  if (flashEl) {
+    flashEl.style.transition = 'none';
+    flashEl.style.opacity = '0.85';
+    void flashEl.offsetWidth; // 强制重排，让下一帧再开始淡出
+    flashEl.style.transition = '';
+    flashEl.style.opacity = '0';
+  }
+}
+
 let last = performance.now();
 function run() {
   last = performance.now();
@@ -243,10 +276,18 @@ if (!capture) {
   let fade = 0;
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyH') hint.classList.toggle('off');
+    if (e.code === 'KeyC') takePhoto();
     if (e.code === 'KeyP') {
       rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
       held = 1;
       mode.textContent = rate ? `${rate} poses a second` : 'Smooth';
+      mode.classList.remove('faded');
+      clearTimeout(fade);
+      fade = setTimeout(() => mode.classList.add('faded'), 1800);
+    }
+    if (e.code === 'KeyM') {
+      const color = doll.cycleCapeColor();
+      mode.textContent = `Cape: ${color}`;
       mode.classList.remove('faded');
       clearTimeout(fade);
       fade = setTimeout(() => mode.classList.add('faded'), 1800);

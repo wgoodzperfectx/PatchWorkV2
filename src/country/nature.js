@@ -40,6 +40,16 @@ export function pomTree(kit, x, z, r, h, colours, thick = 1) {
   const core = cast(new THREE.Mesh(new THREE.SphereGeometry(r * (thick < 1 ? 0.84 : 0.6), 18, 12), kit.felt(colours[0])));
   core.position.copy(centre);
   kit.group.add(core);
+  if (thick >= 1) {
+    const wet = new THREE.Mesh(new THREE.SphereGeometry(r * 0.68, 12, 9), new THREE.MeshPhysicalMaterial({ color: '#77ad63', transparent: true, opacity: 0.38, roughness: 0.8, depthWrite: false }));
+    wet.position.copy(centre);
+    wet.visible = false;
+    kit.group.add(wet);
+    const target = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+    target.position.copy(centre);
+    kit.group.add(target);
+    (kit.interactions ??= []).push({ type: 'tree', root: target, centre, wet });
+  }
   kit.poms.push({ centre, r, colours, n: Math.round(3300 * r * r * (thick < 1 ? 0.09 : 1)), fat: thick < 1 ? 3 : 1 });
   kit.colliders.push({ x, z, r: 0.3, h: h + 1 });
 }
@@ -95,6 +105,22 @@ export function coneTree(kit, x, z, h, greens) {
     }
   }
   if (close) kit.bead(V(x, y0 + 0.4 + 2 * h * 0.25 + h * 0.44 + 0.07, z), 0.11, '#e3b54a');
+  if (close) {
+    const wetMaterial = new THREE.MeshPhysicalMaterial({ color: '#68a65a', transparent: true, opacity: 0.38, roughness: 0.9, side: THREE.DoubleSide, depthWrite: false });
+    const wet = new THREE.Group();
+    for (let t = 0; t < 3; t++) {
+      const R = base * (1 - t * 0.25), tall = h * 0.44, y = y0 + 0.4 + t * h * 0.25;
+      const layer = new THREE.Mesh(new THREE.ConeGeometry(R * 1.015, tall, 18, 1, true), wetMaterial);
+      layer.position.set(x, y + tall / 2, z);
+      wet.add(layer);
+    }
+    wet.visible = false;
+    kit.group.add(wet);
+    const target = new THREE.Mesh(new THREE.CylinderGeometry(base, base, h, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+    target.position.set(x, y0 + h / 2, z);
+    kit.group.add(target);
+    (kit.interactions ??= []).push({ type: 'tree', root: target, centre: V(x, y0 + h * 0.62, z), wet });
+  }
   kit.colliders.push({ x, z, r: base * 0.8, h });
 }
 export function buildCones(kit) {
@@ -121,7 +147,7 @@ export function sheep(kit, x, z, count, spread) {
     const a = rand() * TAU, d = Math.sqrt(rand()) * spread, sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d;
     if (kit.toRoad(sx, sz) < 1.6 || kit.toRiver(sx, sz) < 2.2) continue;
     const one = new THREE.Group(), k = 0.85 + 0.4 * rand();
-    const fleece = cast(new THREE.Mesh(body, kit.cotton));
+    const fleece = cast(new THREE.Mesh(body, kit.cotton.clone()));
     one.add(fleece, cast(new THREE.Mesh(dark, kit.felt('#2b2622'))));
     kit.fuzz?.(fleece, 330, { colour: '#fbfaf5', long: 0.1, thick: 1.3, seed: 60 + i });
     one.scale.setScalar(k);
@@ -130,6 +156,7 @@ export function sheep(kit, x, z, count, spread) {
     // fleece 留着给人物剪毛用：剪过之后绒毛收起来、整只羊一起小一圈
     one.userData = { y: one.position.y, baseY: one.position.y, turn: one.rotation.y, i, fleece, k, hop: 0, shorn: false };
     kit.group.add(one);
+    (kit.interactions ??= []).push({ type: 'sheep', root: one, fleece, centre: one.position, sheared: false });
     flock.push(one);
     (kit.sheep ??= []).push(one); // 交给世界，让人物走近时能找到它
     kit.colliders.push({ x: sx, z: sz, r: 0.42 * k, h: 1 });

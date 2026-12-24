@@ -9,3 +9,4 @@ shots/*
 *.log
 .env
 .test/
+tools/_test_out/

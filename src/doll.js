@@ -415,7 +415,10 @@ export async function createDoll(fabrics, onProgress) {
     cloth.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     cloth.setIndex(index);
   }
-  const capeMesh = cast(new THREE.Mesh(cloth, fabrics.felt('#2f62a6', { ...two, normalScale: new THREE.Vector2(0.45, 0.45) })));
+ const capeColors = ['#2f62a6', '#c2473d', '#dba53e', '#3a8f5c', '#8a4f9e'];
+let capeColorIndex = 0;
+const capeMaterial = fabrics.felt(capeColors[0], { ...two, normalScale: new THREE.Vector2(0.45, 0.45) });
+const capeMesh = cast(new THREE.Mesh(cloth, capeMaterial));
   capeMesh.frustumCulled = false;
   group.add(capeMesh);
   const hemmed = edge - (cols - 1), hemCount = hemmed * 2;
@@ -463,6 +466,11 @@ export async function createDoll(fabrics, onProgress) {
 
   return {
     man, group, cape,
+    cycleCapeColor() {
+    capeColorIndex = (capeColorIndex + 1) % capeColors.length;
+    capeMaterial.color.set(capeColors[capeColorIndex]);
+    return capeColors[capeColorIndex];
+  },
     /** Moves the felt, every frame. */
     simulate(dt, air, ground) { cape.update(dt, air, ground); },
     /** Puts the doll where he is. Every frame, so that he never lags behind the player. */

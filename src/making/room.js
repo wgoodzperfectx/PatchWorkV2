@@ -20,6 +20,83 @@ const tinted = (geometry, r, g, b) => {
   return geometry;
 };
 
+/**
+ * 桌上一个大碗，装满散落的纽扣：按娃娃的比例做得够大，他能跳进去站在里头，再跳出来。
+ * 碰撞用三角网格（trimesh）：碗底托着他，碗壁兜着他，翻进去就出不来（除非再跳）。
+ */
+function buttonBowl(kit, x, z) {
+  const { rand } = kit;
+  // 内表面：平底到 r=1.3，再向上弯到碗口（r, y）
+  const INNER = [[0, 0], [1.3, 0], [1.9, 0.25], [2.4, 0.6], [2.66, 0.95], [2.72, 1.12]];
+  const innerY = (r) => {
+    for (let i = 0; i < INNER.length - 1; i++) {
+      const [r0, y0] = INNER[i], [r1, y1] = INNER[i + 1];
+      if (r <= r1) return y0 + ((y1 - y0) * (r - r0)) / (r1 - r0 || 1e-6);
+    }
+    return INNER[INNER.length - 1][1];
+  };
+  // 整个碗：内表面 → 翻过碗口 → 外表面下来 → 封底，一个闭合的壳
+  const profile = [
+    ...INNER,
+    [2.78, 1.0], [2.55, 0.72], [2.1, 0.42], [1.5, 0.22], [0.8, 0.12], [0.25, 0.07], [0, 0.07], [0, 0],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const bowl = cast(new THREE.Mesh(new THREE.LatheGeometry(profile, 40), new THREE.MeshStandardMaterial({ color: '#a9763f', roughness: 0.55 })));
+  bowl.position.set(x, 0, z);
+  bowl.receiveShadow = true;
+  kit.group.add(bowl);
+
+  // 碗里堆着的纽扣：一片片彩色小圆盘，散在碗底和下半壁
+  const COLOURS = ['#c2473d', '#e3b54a', '#3f6f9a', '#eadfc8', '#4a8a90', '#d9765f', '#f3ecdc', '#27405e', '#e4a8a2', '#5d9a52'];
+  const bMesh = cast(new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 0.06, 14), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25 }), 30));
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+  for (let i = 0; i < 30; i++) {
+    const r = Math.sqrt(rand()) * 1.7, a = rand() * Math.PI * 2;
+    const y = innerY(r) + 0.03;
+    q.setFromEuler(e.set((rand() - 0.5) * 0.6, rand() * 6, (rand() - 0.5) * 0.6));
+    const s = 0.16 + rand() * 0.12;
+    bMesh.setMatrixAt(i, M.compose(new THREE.Vector3(x + Math.cos(a) * r, y, z + Math.sin(a) * r), q, new THREE.Vector3(s, s, s)));
+    bMesh.setColorAt(i, c.set(COLOURS[Math.floor(rand() * COLOURS.length)]));
+  }
+  kit.group.add(bMesh);
+
+  // 碰撞：空心碗做成三角网格，他才能落到碗底、被碗壁兜住
+  const colGeo = new THREE.LatheGeometry(profile, 28);
+  kit.trimeshes.push({ verts: colGeo.attributes.position.array, indices: colGeo.index.array, pos: { x, y: 0, z } });
+}
+
+/** The sewing shears used on the table and by the interaction system. */
+export function createShears() {
+  const shears = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({ color: '#d5d8dc', metalness: 1, roughness: 0.2 });
+  const grip = new THREE.MeshPhysicalMaterial({ color: '#d9762f', roughness: 0.35, clearcoat: 0.6 });
+  for (const s of [-1, 1]) {
+    const half = new THREE.Group();
+    const blade = new THREE.BoxGeometry(0.62, 0.07, 5.2, 1, 1, 8), p = blade.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = (p.getZ(i) + 2.6) / 5.2;
+      p.setX(i, p.getX(i) * (1 - 0.82 * t ** 1.6) + 0.1 * t);
+      p.setY(i, p.getY(i) * (1 - 0.5 * t));
+    }
+    blade.computeVertexNormals();
+    const b = cast(new THREE.Mesh(blade, steel));
+    b.position.set(0, 0.04 + (s > 0 ? 0.075 : 0), 2.5);
+    const shank = cast(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 1.9), grip));
+    shank.position.set(-0.35, 0.07 + (s > 0 ? 0.075 : 0), -0.95);
+    shank.rotation.y = 0.32;
+    const ring = cast(new THREE.Mesh(new THREE.TorusGeometry(s > 0 ? 1.05 : 0.78, 0.2, 10, 30).rotateX(Math.PI / 2), grip));
+    ring.scale.z = s > 0 ? 1.45 : 1;
+    ring.position.set(-0.95, 0.2, -2.9 - (s > 0 ? 0.4 : 0));
+    half.add(b, shank, ring);
+    half.scale.x = s;
+    half.rotation.y = s * 0.17;
+    shears.add(half);
+  }
+  const pin = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.26, 14), steel));
+  pin.position.y = 0.13;
+  shears.add(pin);
+  return shears;
+}
+
 /** `lamp`: where the lamp's head is, and `aim` what it is turned on. */
 export function createRoom(kit, { lamp, aim }) {
   const { fabrics, group } = kit, rand = rng(8081);
@@ -109,6 +186,9 @@ export function createRoom(kit, { lamp, aim }) {
     kit.colliders.push({ x: -23.6, z: 17.6, r: 0.38, h: 0.7 });
   }
 
+  // 一个装满纽扣的大碗：走近跳进去能站在里头（跳得高 / 二段跳才翻得进去）
+  buttonBowl(kit, 0, 22);
+
   // --- the tape measure, run out across the table, up over the edge of the mat and onto the corner of the quilt ---
   {
     const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -124,31 +204,7 @@ export function createRoom(kit, { lamp, aim }) {
 
   // --- the shears ---
   {
-    const shears = new THREE.Group();
-    const steel = new THREE.MeshStandardMaterial({ color: '#d5d8dc', metalness: 1, roughness: 0.2 });
-    const grip = new THREE.MeshPhysicalMaterial({ color: '#d9762f', roughness: 0.35, clearcoat: 0.6 });
-    for (const s of [-1, 1]) {
-      const half = new THREE.Group();
-      const blade = new THREE.BoxGeometry(0.62, 0.07, 5.2, 1, 1, 8), p = blade.attributes.position;
-      // it tapers to its point, and one edge is ground
-      for (let i = 0; i < p.count; i++) { const t = (p.getZ(i) + 2.6) / 5.2; p.setX(i, p.getX(i) * (1 - 0.82 * t ** 1.6) + 0.1 * t); p.setY(i, p.getY(i) * (1 - 0.5 * t)); }
-      blade.computeVertexNormals();
-      const b = cast(new THREE.Mesh(blade, steel));
-      b.position.set(0, 0.04 + (s > 0 ? 0.075 : 0), 2.5);
-      const shank = cast(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 1.9), grip));
-      shank.position.set(-0.35, 0.07 + (s > 0 ? 0.075 : 0), -0.95);
-      shank.rotation.y = 0.32;
-      const ring = cast(new THREE.Mesh(new THREE.TorusGeometry(s > 0 ? 1.05 : 0.78, 0.2, 10, 30).rotateX(Math.PI / 2), grip));
-      ring.scale.z = s > 0 ? 1.45 : 1;
-      ring.position.set(-0.95, 0.2, -2.9 - (s > 0 ? 0.4 : 0));
-      half.add(b, shank, ring);
-      half.scale.x = s;
-      half.rotation.y = s * 0.17;
-      shears.add(half);
-    }
-    const pin = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.26, 14), steel));
-    pin.position.y = 0.13;
-    shears.add(pin);
+    const shears = createShears();
     shears.position.set(-12.5, 0, 20.4);
     shears.rotation.y = 1.9;
     group.add(shears);

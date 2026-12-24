@@ -7,7 +7,8 @@ export class Input {
     this.pads = pads; // off in headless checks: this PC's real gamepad shows up in headless browsers too
     this.keys = new Set();
     this.pressed = new Set();
-    this.mouse = { x: 0, y: 0, wheel: 0, right: false, drag: false };
+    this.mouse = { x: 0, y: 0, wheel: 0, right: false, drag: false, left: null };
+    this.primary = [];
     this.walkToggle = false;
     this.pad = { a: false, l3: false, sprint: false, x: false };
     this.sensitivity = 0.0022;
@@ -27,12 +28,20 @@ export class Input {
     addEventListener('blur', () => this.keys.clear());
     el.addEventListener('mousedown', (e) => {
       if (e.button === 2) this.mouse.right = true;
+      if (e.button === 0) this.mouse.left = { x: e.clientX, y: e.clientY, moved: 0, locked: document.pointerLockElement === el };
       // a click locks the mouse for looking, except while a panel or the replay wants the mouse
       if (e.button === 0 && this.lockable && document.pointerLockElement !== el) el.requestPointerLock?.()?.catch?.(() => {});
     });
-    addEventListener('mouseup', (e) => { if (e.button === 2) this.mouse.right = false; });
+    addEventListener('mouseup', (e) => {
+      if (e.button === 2) this.mouse.right = false;
+      if (e.button === 0 && this.mouse.left) {
+        if (this.mouse.left.moved < 8) this.primary.push(this.mouse.left);
+        this.mouse.left = null;
+      }
+    });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
+      if (this.mouse.left) this.mouse.left.moved += Math.hypot(e.movementX, e.movementY);
       if (document.pointerLockElement === el || this.mouse.right) { this.mouse.x += e.movementX; this.mouse.y += e.movementY; }
     });
     el.addEventListener('wheel', (e) => { this.mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
@@ -54,6 +63,7 @@ export class Input {
       interact: this.pressed.has('KeyE'),
       look: { x: this.mouse.x * this.sensitivity, y: this.mouse.y * this.sensitivity },
       zoom: this.mouse.wheel,
+      primary: this.primary.splice(0),
       device: 'keyboard',
     };
     this.mouse.x = this.mouse.y = this.mouse.wheel = 0;

@@ -15,7 +15,8 @@ export const TUNING = {
   radius: 0.28, height: 1.8,
   accel: { walk: 6, run: 9, sprint: 7 }, decel: 12,
   turn: { walk: 9, run: 7.5, sprint: 5.2 }, // rad/s
-  jumpHeight: 0.8, gravity: 19, fallGravity: 25, airControl: 2.5,
+  // 跳得高一点，还能在空中再跳一次（二段跳），才够得上屋顶、翻进碗里
+  jumpHeight: 1.9, jumpHeight2: 1.4, gravity: 19, fallGravity: 24, airControl: 3.6,
   stepHeight: 0.3, maxSlopeDeg: 46,
 };
 
@@ -28,6 +29,7 @@ export class Player {
     this.grounded = true;
     this.airTime = 0;
     this.mode = 'move';
+    this.jumps = 0; // 已经用了几次跳：落地归零，空中再按能二段跳
     const half = this.halfHeight();
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + tuning.radius + half + 0.02, spawn.z));
     this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(half, tuning.radius).setFriction(0), this.body);
@@ -207,6 +209,8 @@ export class Player {
     }
 
     if (this.mode === 'jump' || this.mode === 'air') {
+      // 空中再按一次：二段跳（落地前最多两次），帮他够上屋顶、翻进碗里
+      if (input.jump && !this.grounded && this.jumps < 2) return this.doubleJump(dt, want);
       // keep momentum, a little air control
       if (want.mag > 0.05) {
         const wantV = want.dir.clone().multiplyScalar(Math.max(want.speed, 1.5));
@@ -275,6 +279,25 @@ export class Player {
     this.vel.copy(this.strafe && this.moveDir ? this.moveDir : this.facing()).multiplyScalar(this.speed);
     this.vel.y = Math.sqrt(2 * t.gravity * t.jumpHeight);
     this.grounded = false;
+    this.jumps = 1;
+    this.mode = 'jump';
+    this.jumpedAt = performance.now();
+    const info = A.info.Jump_Start;
+    A.enter(A.oneShot('jumpStart', 'Jump_Start', { from: info.launch ?? 0.35, to: 1, rate: 1.25 }), 0.08);
+    this.step(dt, new THREE.Vector3(this.vel.x, 0, this.vel.z), false, true);
+  }
+
+  /** 空中再跳一次：不低于现在的上升速度，再给一点向前的劲，好让他够到屋檐。 */
+  doubleJump(dt, want) {
+    const A = this.anim, t = this.t;
+    this.jumps = 2;
+    if (want.mag > 0.05) {
+      const boost = want.dir.clone().multiplyScalar(Math.max(want.speed, 3));
+      this.vel.x = THREE.MathUtils.lerp(this.vel.x, boost.x, 0.6);
+      this.vel.z = THREE.MathUtils.lerp(this.vel.z, boost.z, 0.6);
+    }
+    this.vel.y = Math.min(Math.max(this.vel.y, 0) + Math.sqrt(2 * t.gravity * t.jumpHeight2), 10.5);
+    this.grounded = false;
     this.mode = 'jump';
     this.jumpedAt = performance.now();
     const info = A.info.Jump_Start;
@@ -287,6 +310,7 @@ export class Player {
     const fall = this.lastFallSpeed ?? 0;
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.vel.y = 0;
+    this.jumps = 0;
     this.mode = 'land';
     const from = A.info.Jump_Land.contact ?? 0;
     // a short drop only dips; a long one plays the whole squash
@@ -340,6 +364,7 @@ export class Player {
     this.feet.set(p.x + mv.x, p.y + mv.y - this.halfHeight() - t.radius - 0.02, p.z + mv.z);
     if (!this.grounded) { this.airTime += dt; this.lastFallSpeed = -this.vel.y; } else if (!was || this.airTime) { this.airTime = 0; }
     if (this.grounded && airborne && this.vel.y > 0 && performance.now() - (this.jumpedAt ?? 0) < 150) this.grounded = false;
+    if (this.grounded && !airborne) this.jumps = 0;
     // actual horizontal speed, for the blend (walls slow him down)
     const hs = Math.hypot(mv.x, mv.z) / Math.max(dt, 1e-4);
     const moved3 = Math.hypot(mv.x, mv.y, mv.z) / Math.max(dt, 1e-4);
