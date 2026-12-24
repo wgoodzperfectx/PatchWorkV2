@@ -72,7 +72,15 @@ const physics = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const { cells, size, centre: [cx, cz] } = world.field, heights = new Float32Array((cells + 1) * (cells + 1));
   for (let col = 0; col <= cells; col++) for (let row = 0; row <= cells; row++) heights[row + col * (cells + 1)] = ground(cx - size / 2 + (col / cells) * size, cz - size / 2 + (row / cells) * size);
   physics.createCollider(RAPIER.ColliderDesc.heightfield(cells, cells, heights, { x: size, y: 1, z: size }).setTranslation(cx, 0, cz));
-  for (const c of world.colliders) physics.createCollider(RAPIER.ColliderDesc.cylinder(c.h / 2, c.r).setTranslation(c.x, ground(c.x, c.z) + c.h / 2, c.z));
+  for (const c of world.colliders) {
+    if (c.object) {
+      const at = () => ({ x: c.object.position.x, y: c.object.position.y + c.h / 2, z: c.object.position.z });
+      const initial = at();
+      c.physicsBody = physics.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(initial.x, initial.y, initial.z));
+      c.physicsCollider = physics.createCollider(RAPIER.ColliderDesc.cylinder(c.h / 2, c.r), c.physicsBody);
+      c.sync = () => c.physicsBody.setNextKinematicTranslation(at());
+    } else physics.createCollider(RAPIER.ColliderDesc.cylinder(c.h / 2, c.r).setTranslation(c.x, ground(c.x, c.z) + c.h / 2, c.z));
+  }
   for (const b of world.boxes) physics.createCollider(RAPIER.ColliderDesc.cuboid(b.hx, b.hy, b.hz).setTranslation(b.x, b.y, b.z).setRotation({ x: 0, y: Math.sin(b.turn / 2), z: 0, w: Math.cos(b.turn / 2) }));
 }
 lap('physics');
@@ -128,6 +136,14 @@ const chest = new THREE.Vector3();
 function tick(dt) {
   dt = Math.min(dt, 1 / 20);
   time += dt;
+  // Pose moving animals before the player's physics step, so their collisions follow their feet.
+  film += dt;
+  if (film >= 1 / 12) {
+    film %= 1 / 12;
+    frame++;
+    world.step(frame);
+    post.develop.uExposure.value = 1 + 0.012 * Math.sin(frame * 12.9898) * Math.cos(frame * 4.1414);
+  }
   const inp = input.read(dt);
   player.update(dt, inp, follow.yaw);
   if (player.feet.y < -6) place(spawn.x, spawn.z, START.yaw); // off the edge of the table
@@ -157,16 +173,6 @@ function tick(dt) {
   doll.follow();
   held += dt;
   if (!rate || held >= 1 / rate) { held = rate ? held % (1 / rate) : 0; doll.pose(); }
-  // the film: twelve frames a second. On each, whatever moves in the world is moved on, and the light is never
-  // quite as bright as it was
-  film += dt;
-  if (film >= 1 / 12) {
-    film %= 1 / 12;
-    frame++;
-    world.step(frame);
-    post.develop.uExposure.value = 1 + 0.012 * Math.sin(frame * 12.9898) * Math.cos(frame * 4.1414);
-  }
-
   follow.update(dt, root, inp.look, inp.zoom, (o, d, max) => {
     const hit = player.castRay(o, d, max);
     return hit != null && o.y + d.y * hit - ground(o.x + d.x * hit, o.z + d.z * hit) > 0.5 ? hit : null;

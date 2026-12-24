@@ -8,6 +8,7 @@ import { createStitches, fuzz, fuzzFrame } from '../sew.js';
 import { sewQuilt } from '../quilt.js';
 import { buildTiles, church, cottage, washing, windmill } from '../country/buildings.js';
 import { bales, buildCones, buildPoms, clouds, coneTree, flowers, grass, lump, pomTree, river, sewingThings, sheep } from '../country/nature.js';
+import { pigs } from '../country/pigs.js';
 import { MILL, PATH, Q, RIVER, SITES, START, TABLE, ground, mound, onQuilt, site, toPath, toRiver, unsewn } from './land.js';
 import { createRoom } from './room.js';
 import { createWork } from './work.js';
@@ -25,6 +26,7 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
   const kit = {
     fabrics, group, rand, colliders: [], boxes: [], tiles: [], smokes: [], poms: [], cones: {}, trunks: [], onStep: [],
     mound, onQuilt, toRiver, toRoad: toPath, away: () => 0,
+    walkable: (x, z) => onQuilt(x, z) && !unsewn(x, z),
     stitches: createStitches(fabrics.thread()),
     bead: (at, r, colour) => beads.push([at.x, at.y, at.z, r, colour]),
     fuzz: (mesh, density, o) => mesh.add(fuzz(mesh.geometry, density, o)),
@@ -105,8 +107,10 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
   [[-17.6, -4.8, 3.4], [-19, -2.2, 2.5], [-8.2, -12.9, 3.0], [-10.6, -13.6, 2.4], [17.9, -9.6, 3.1], [15.6, -12.4, 2.5], [18.6, 3.2, 2.7], [-10.2, 13.4, 2.4], [12.2, 12.9, 2.3], [-15.8, 5.6, 2.1]].forEach(([x, z, h], i) => coneTree(kit, x, z, h, FIRS[i % FIRS.length]));
   sheep(kit, -15.6, 1.4, 5, 2.2);
   sheep(kit, 13.6, 6.6, 4, 1.9);
+  pigs(kit, 1.5, 10.7);
   bales(kit, 10.4, 0.6, 4, 1.5, 0.62);
   const who = { value: V(0, -99, 0) }, sway = { value: 0 };
+  kit.visitor = who.value;
   const blades = grass(kit, [[-7.4, 8.2, 2.4], [8.6, -3.4, 1.8]], who, sway);
   flowers(kit, [[3, 9.4, 6, 0.8], [-1, 4.4, 5, 0.7], [-6.2, 6.2, 5, 0.7], [2.6, 2.4, 6, 0.8], [-12, -1.2, 5, 0.7], [7.4, 6.4, 6, 0.8], [11.5, -3.6, 5, 0.7], [-7.4, -9.6, 4, 0.6], [15, 9, 5, 0.7], [-11.2, 10.4, 5, 0.7], [1.4, -10.8, 4, 0.6], [18, -5.8, 5, 0.7], [-8.6, 12.6, 5, 0.7]]);
   clouds(kit, [[-10.5, 9.6, -12, 1.5, 1], [6.5, 10.6, -14.5, 1.8, 2], [16.5, 8.4, -9, 1.2, 3], [-17.5, 8.2, -4, 1.1, 4], [-1.5, 11.4, -9, 1.0, 5]], 0, 0.3, 0.45);
@@ -176,6 +180,7 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
     field: { cells: 512, size: 136, centre: [0, 0] },
     colliders: kit.colliders, boxes: kit.boxes,
     sheep: kit.sheep ?? [], // 羊群：走近可以剪毛（shearing.js）
+    pigs: kit.pigs ?? [],
     start: { x: START.x, z: START.z, yaw: Math.PI },
     road: PATH,
     follow: { pitch: 0.13, want: 9.5, side: 1.15, lift: 1.0 },
