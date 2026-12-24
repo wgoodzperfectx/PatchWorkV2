@@ -9,7 +9,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, 'dist');
 execSync(`node "${path.join(here, 'node_modules/vite/bin/vite.js')}" build --config vite.config.mjs`, { cwd: here, stdio: 'inherit' });
 
-const put = (from, to) => fs.cpSync(path.join(here, from), path.join(dist, to), { recursive: true });
+// (cpSync of a file that is already there fails on Windows: these are single files, so copy them plainly)
+const put = (from, to) => fs.copyFileSync(path.join(here, from), path.join(dist, to));
 put('LICENSE', 'LICENSE.txt');
 put('LICENCE-NOTES.md', 'LICENCE-NOTES.md');
 

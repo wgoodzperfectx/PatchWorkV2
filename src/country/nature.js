@@ -127,14 +127,19 @@ export function sheep(kit, x, z, count, spread) {
     one.scale.setScalar(k);
     one.position.set(sx, kit.mound(sx, sz) + 0.2 + 0.7 * k, sz);
     one.rotation.y = rand() * TAU;
-    one.userData = { y: one.position.y, turn: one.rotation.y, i };
+    // fleece 留着给人物剪毛用：剪过之后绒毛收起来、整只羊一起小一圈
+    one.userData = { y: one.position.y, baseY: one.position.y, turn: one.rotation.y, i, fleece, k, hop: 0, shorn: false };
     kit.group.add(one);
     flock.push(one);
+    (kit.sheep ??= []).push(one); // 交给世界，让人物走近时能找到它
     kit.colliders.push({ x: sx, z: sz, r: 0.42 * k, h: 1 });
   }
   kit.onStep.push((n) => flock.forEach((s) => {
     const { y, turn, i } = s.userData, beat = (n + i * 11) % 46;
-    s.position.y = y + (beat < 2 ? 0.05 : 0);
+    // 被人剪了毛的羊蹦一下：hop 是还要跳的帧数，越接近 0 越落地
+    const hop = s.userData.hop;
+    if (hop > 0) s.userData.hop = hop - 1;
+    s.position.y = y + (beat < 2 ? 0.05 : 0) + (hop > 0 ? 0.22 * Math.sin((hop / 4) * Math.PI) : 0);
     s.rotation.x = beat > 20 && beat < 38 ? 0.16 : 0; // head down to the grass
     s.rotation.y = turn + 0.3 * Math.round(2 * Math.sin((n + i * 31) * 0.011 + i));
   }));

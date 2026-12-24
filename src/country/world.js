@@ -211,6 +211,7 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
     ground,
     field: { cells: 512, size: 196, centre: [0, -10.4] },
     colliders: kit.colliders, boxes: kit.boxes,
+    sheep: kit.sheep ?? [], // 羊群：走近可以剪毛（shearing.js）
     start: { x: START.x, z: START.z, yaw: Math.PI },
     road: ROAD,
     follow: { pitch: 0.17, want: 9.5, side: 1.15, lift: 1.25 },

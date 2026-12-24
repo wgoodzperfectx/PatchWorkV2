@@ -1,6 +1,6 @@
 // Keyboard, mouse and gamepad, read once a frame into one plain state.
 //   move: {x, y} (x right, y forward, length 0..1), walk, sprint, strafe (held),
-//   jump (pressed this frame), look: {x, y} (radians this frame), zoom (wheel steps this frame)
+//   jump (pressed this frame), interact (pressed this frame), look: {x, y} (radians this frame), zoom (wheel steps this frame)
 export class Input {
   constructor(el, { pads = true } = {}) {
     this.el = el;
@@ -9,7 +9,7 @@ export class Input {
     this.pressed = new Set();
     this.mouse = { x: 0, y: 0, wheel: 0, right: false, drag: false };
     this.walkToggle = false;
-    this.pad = { a: false, l3: false, sprint: false };
+    this.pad = { a: false, l3: false, sprint: false, x: false };
     this.sensitivity = 0.0022;
     this.override = null; // scripted input for captures
     this.lockable = true;
@@ -51,6 +51,7 @@ export class Input {
       sprint: k.has('ShiftLeft') || k.has('ShiftRight'),
       strafe: (this.mouse.right && document.pointerLockElement === this.el) || k.has('KeyF'),
       jump: this.pressed.has('Space'),
+      interact: this.pressed.has('KeyE'),
       look: { x: this.mouse.x * this.sensitivity, y: this.mouse.y * this.sensitivity },
       zoom: this.mouse.wheel,
       device: 'keyboard',
@@ -75,10 +76,12 @@ export class Input {
       if (pl < 0.2) this.pad.sprint = false;
       if (this.pad.sprint || btn(5)) s.sprint = true;
       if (btn(0) && !this.pad.a) s.jump = true;
+      // 手柄的 X（方块）和键盘的 E 一样：和身边的东西打交道
+      if (btn(2) && !this.pad.x) s.interact = true;
       if ((pad.buttons[6]?.value ?? 0) > 0.4) s.strafe = true;
       if (btn(12)) s.zoom -= 4 * dt;
       if (btn(13)) s.zoom += 4 * dt;
-      this.pad.a = btn(0); this.pad.l3 = btn(10);
+      this.pad.a = btn(0); this.pad.l3 = btn(10); this.pad.x = btn(2);
       if (rx || ry || pl > 0.01 || btn(0)) s.device = 'pad';
     }
     return s;

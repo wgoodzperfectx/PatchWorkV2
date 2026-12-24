@@ -19,6 +19,7 @@ import { Animator } from './figure/animator.js';
 import { Player } from './figure/player.js';
 import { Input } from './figure/input.js';
 import { Follow } from './figure/camera.js';
+import { Shearing } from './shearing.js';
 
 const q = new URLSearchParams(location.search);
 const capture = q.has('capture');
@@ -87,6 +88,13 @@ const player = new Player({ RAPIER, world: physics, man, animator, spawn, yaw: S
 const follow = new Follow(camera);
 Object.assign(follow, { yaw: START.yaw, ...world.follow, distance: world.follow.want });
 const input = new Input(renderer.domElement, { pads: !capture && !q.has('nopad') });
+// 和羊打交道：走近按 E 剪毛
+const prompt = document.getElementById('prompt'), wool = document.getElementById('wool');
+const shearing = new Shearing({
+  sheep: world.sheep ?? [], scene, man, animator,
+  onPrompt(text) { if (prompt) { prompt.textContent = text ?? ''; prompt.classList.toggle('on', !!text); } },
+  onCount(n) { if (wool) { wool.textContent = `Wool ${n}`; wool.classList.add('on'); } },
+});
 physics.step();
 lap('doll');
 
@@ -139,6 +147,8 @@ function tick(dt) {
   const onGround = player.grounded && player.mode !== 'jump' && player.mode !== 'air';
   animator.placeFeet(dt, (x, z, from) => player.ground(x, z, from, 1.4), root.y, onGround ? 1 : 0);
   man.object.updateMatrixWorld(true);
+  // 和身边的羊打交道：站着按 E 剪毛（他转身伸手，羊蹦一下，羊毛球飞进他手里）
+  shearing.update(dt, { player, press: inp.interact, moving: Math.hypot(inp.move.x, inp.move.y) > 0.08 || player.speed > 0.4 });
   // (the cape asks where the ground is thousands of times a frame: it is told the slope he is standing on, once)
   const g0 = ground(root.x, root.z), gx = (ground(root.x + 0.7, root.z) - ground(root.x - 0.7, root.z)) / 1.4, gz = (ground(root.x, root.z + 0.7) - ground(root.x, root.z - 0.7)) / 1.4;
   doll.simulate(dt, air, (x, z) => g0 + gx * (x - root.x) + gz * (z - root.z));
@@ -169,7 +179,7 @@ function tick(dt) {
 }
 
 window.lab = Object.assign(lab, {
-  THREE, player, follow, camera, input, animator, doll, post, renderer, scene, timings, ground, world,
+  THREE, player, follow, camera, input, animator, doll, post, renderer, scene, timings, ground, world, shearing,
   counts: world.counts,
   step(dt = 1 / 60, n = 1) { for (let i = 0; i < n; i++) tick(dt); },
   setInput(fn) { input.override = fn; },

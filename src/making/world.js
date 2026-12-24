@@ -175,6 +175,7 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
     ground: (x, z) => (Math.abs(x) > TABLE.hw || Math.abs(z) > TABLE.hd ? -30 : ground(x, z)),
     field: { cells: 512, size: 136, centre: [0, 0] },
     colliders: kit.colliders, boxes: kit.boxes,
+    sheep: kit.sheep ?? [], // 羊群：走近可以剪毛（shearing.js）
     start: { x: START.x, z: START.z, yaw: Math.PI },
     road: PATH,
     follow: { pitch: 0.13, want: 9.5, side: 1.15, lift: 1.0 },

@@ -15,12 +15,23 @@
       #mode { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); color: #f3e3c3; font: 14px/1.4 Georgia, serif; letter-spacing: 0.04em;
         background: rgba(28, 20, 18, 0.55); padding: 8px 16px; border-radius: 3px; transition: opacity 0.6s; pointer-events: none; white-space: nowrap; }
       #hint.off { display: none; }
+      /* 走近羊时的按键提示 */
+      #prompt { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); color: #f7e9c8; font: 14px/1.4 Georgia, serif; letter-spacing: 0.06em;
+        background: rgba(28, 20, 18, 0.66); padding: 7px 15px; border-radius: 3px; border: 1px solid rgba(243, 227, 195, 0.22);
+        opacity: 0; transition: opacity 0.25s; pointer-events: none; white-space: nowrap; }
+      #prompt.on { opacity: 1; }
+      /* 剪下的羊毛数 */
+      #wool { position: fixed; right: 26px; top: 26px; color: #f3e3c3; font: 14px/1.4 Georgia, serif; letter-spacing: 0.06em;
+        background: rgba(28, 20, 18, 0.55); padding: 6px 13px; border-radius: 3px; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+      #wool.on { opacity: 1; }
     </style>
   </head>
   <body>
     <div id="view"></div>
     <div id="loading">Cutting cloth</div>
-    <div id="hint">Click to look · WASD move · Shift sprint · Space jump · wheel to step back · P puppet steps</div>
+    <div id="hint">Click to look · WASD move · Shift sprint · Space jump · wheel to step back · E shear a sheep · P puppet steps</div>
+    <div id="prompt"></div>
+    <div id="wool"></div>
     <div id="mode" class="faded"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
