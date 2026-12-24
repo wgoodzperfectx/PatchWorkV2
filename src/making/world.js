@@ -23,7 +23,7 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
   twine.rotation = Math.PI / 2;
   twine.repeat.set(1, 14);
   const kit = {
-    fabrics, group, rand, colliders: [], boxes: [], tiles: [], smokes: [], poms: [], cones: {}, trunks: [], onStep: [],
+    fabrics, group, rand, colliders: [], boxes: [], trimeshes: [], tiles: [], smokes: [], poms: [], cones: {}, trunks: [], onStep: [],
     mound, onQuilt, toRiver, toRoad: toPath, away: () => 0,
     stitches: createStitches(fabrics.thread()),
     bead: (at, r, colour) => beads.push([at.x, at.y, at.z, r, colour]),
@@ -174,7 +174,7 @@ export async function createWorld({ fabrics, renderer, scene, say, turn }) {
   return {
     ground: (x, z) => (Math.abs(x) > TABLE.hw || Math.abs(z) > TABLE.hd ? -30 : ground(x, z)),
     field: { cells: 512, size: 136, centre: [0, 0] },
-    colliders: kit.colliders, boxes: kit.boxes,
+    colliders: kit.colliders, boxes: kit.boxes, trimeshes: kit.trimeshes,
     sheep: kit.sheep ?? [], // 羊群：走近可以剪毛（shearing.js）
     start: { x: START.x, z: START.z, yaw: Math.PI },
     road: PATH,
