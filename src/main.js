@@ -245,6 +245,13 @@ if (!capture) {
       clearTimeout(fade);
       fade = setTimeout(() => mode.classList.add('faded'), 1800);
     }
+    if (e.code === 'KeyM') {
+      const color = doll.cycleCapeColor();
+      mode.textContent = `Cape: ${color}`;
+      mode.classList.remove('faded');
+      clearTimeout(fade);
+      fade = setTimeout(() => mode.classList.add('faded'), 1800);
+    }
   });
   setTimeout(() => hint.classList.add('faded'), 9000);
 } else document.getElementById('hint')?.remove();
