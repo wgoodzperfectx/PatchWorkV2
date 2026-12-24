@@ -64,6 +64,39 @@ function buttonBowl(kit, x, z) {
   kit.trimeshes.push({ verts: colGeo.attributes.position.array, indices: colGeo.index.array, pos: { x, y: 0, z } });
 }
 
+/** The sewing shears used on the table and by the interaction system. */
+export function createShears() {
+  const shears = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({ color: '#d5d8dc', metalness: 1, roughness: 0.2 });
+  const grip = new THREE.MeshPhysicalMaterial({ color: '#d9762f', roughness: 0.35, clearcoat: 0.6 });
+  for (const s of [-1, 1]) {
+    const half = new THREE.Group();
+    const blade = new THREE.BoxGeometry(0.62, 0.07, 5.2, 1, 1, 8), p = blade.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = (p.getZ(i) + 2.6) / 5.2;
+      p.setX(i, p.getX(i) * (1 - 0.82 * t ** 1.6) + 0.1 * t);
+      p.setY(i, p.getY(i) * (1 - 0.5 * t));
+    }
+    blade.computeVertexNormals();
+    const b = cast(new THREE.Mesh(blade, steel));
+    b.position.set(0, 0.04 + (s > 0 ? 0.075 : 0), 2.5);
+    const shank = cast(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 1.9), grip));
+    shank.position.set(-0.35, 0.07 + (s > 0 ? 0.075 : 0), -0.95);
+    shank.rotation.y = 0.32;
+    const ring = cast(new THREE.Mesh(new THREE.TorusGeometry(s > 0 ? 1.05 : 0.78, 0.2, 10, 30).rotateX(Math.PI / 2), grip));
+    ring.scale.z = s > 0 ? 1.45 : 1;
+    ring.position.set(-0.95, 0.2, -2.9 - (s > 0 ? 0.4 : 0));
+    half.add(b, shank, ring);
+    half.scale.x = s;
+    half.rotation.y = s * 0.17;
+    shears.add(half);
+  }
+  const pin = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.26, 14), steel));
+  pin.position.y = 0.13;
+  shears.add(pin);
+  return shears;
+}
+
 /** `lamp`: where the lamp's head is, and `aim` what it is turned on. */
 export function createRoom(kit, { lamp, aim }) {
   const { fabrics, group } = kit, rand = rng(8081);
@@ -171,31 +204,7 @@ export function createRoom(kit, { lamp, aim }) {
 
   // --- the shears ---
   {
-    const shears = new THREE.Group();
-    const steel = new THREE.MeshStandardMaterial({ color: '#d5d8dc', metalness: 1, roughness: 0.2 });
-    const grip = new THREE.MeshPhysicalMaterial({ color: '#d9762f', roughness: 0.35, clearcoat: 0.6 });
-    for (const s of [-1, 1]) {
-      const half = new THREE.Group();
-      const blade = new THREE.BoxGeometry(0.62, 0.07, 5.2, 1, 1, 8), p = blade.attributes.position;
-      // it tapers to its point, and one edge is ground
-      for (let i = 0; i < p.count; i++) { const t = (p.getZ(i) + 2.6) / 5.2; p.setX(i, p.getX(i) * (1 - 0.82 * t ** 1.6) + 0.1 * t); p.setY(i, p.getY(i) * (1 - 0.5 * t)); }
-      blade.computeVertexNormals();
-      const b = cast(new THREE.Mesh(blade, steel));
-      b.position.set(0, 0.04 + (s > 0 ? 0.075 : 0), 2.5);
-      const shank = cast(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 1.9), grip));
-      shank.position.set(-0.35, 0.07 + (s > 0 ? 0.075 : 0), -0.95);
-      shank.rotation.y = 0.32;
-      const ring = cast(new THREE.Mesh(new THREE.TorusGeometry(s > 0 ? 1.05 : 0.78, 0.2, 10, 30).rotateX(Math.PI / 2), grip));
-      ring.scale.z = s > 0 ? 1.45 : 1;
-      ring.position.set(-0.95, 0.2, -2.9 - (s > 0 ? 0.4 : 0));
-      half.add(b, shank, ring);
-      half.scale.x = s;
-      half.rotation.y = s * 0.17;
-      shears.add(half);
-    }
-    const pin = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.26, 14), steel));
-    pin.position.y = 0.13;
-    shears.add(pin);
+    const shears = createShears();
     shears.position.set(-12.5, 0, 20.4);
     shears.rotation.y = 1.9;
     group.add(shears);

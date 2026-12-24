@@ -20,6 +20,7 @@ import { Player } from './figure/player.js';
 import { Input } from './figure/input.js';
 import { Follow } from './figure/camera.js';
 import { Shearing } from './shearing.js';
+import { InteractionManager } from './interaction.js';
 
 const q = new URLSearchParams(location.search);
 const capture = q.has('capture');
@@ -97,6 +98,7 @@ const shearing = new Shearing({
   onPrompt(text) { if (prompt) { prompt.textContent = text ?? ''; prompt.classList.toggle('on', !!text); } },
   onCount(n) { if (wool) { wool.textContent = `Wool ${n}`; wool.classList.add('on'); } },
 });
+const interactions = new InteractionManager({ scene, camera, element: renderer.domElement, man, world, ground, fabrics });
 physics.step();
 lap('doll');
 
@@ -174,6 +176,7 @@ function tick(dt) {
     return hit != null && o.y + d.y * hit - ground(o.x + d.x * hit, o.z + d.z * hit) > 0.5 ? hit : null;
   }, (x, z) => ground(x, z) + 0.15);
   camera.updateMatrixWorld(true);
+  interactions.update(dt, root, inp.primary);
   world.update(dt, root, camera);
   post.develop.uTime.value = frame;
   chest.set(root.x, root.y + 1.25, root.z);
@@ -181,7 +184,7 @@ function tick(dt) {
 }
 
 window.lab = Object.assign(lab, {
-  THREE, player, follow, camera, input, animator, doll, post, renderer, scene, timings, ground, world, shearing,
+  THREE, player, follow, camera, input, animator, doll, interactions, post, renderer, scene, timings, ground, world, shearing,
   counts: world.counts,
   step(dt = 1 / 60, n = 1) { for (let i = 0; i < n; i++) tick(dt); },
   setInput(fn) { input.override = fn; },
